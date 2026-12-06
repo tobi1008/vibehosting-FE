@@ -31,6 +31,10 @@ interface ProjectContextType {
   refreshProjects: () => Promise<void>;
 }
 
+// id tạm của project vừa tạo trên trình duyệt, chưa được server xác nhận (id của server là cuid ~25 ký tự)
+const TEMP_ID_PREFIX = "tmp_";
+const isTempId = (id?: string) => !!id && (id.startsWith(TEMP_ID_PREFIX) || id.length < 20);
+
 const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
@@ -98,8 +102,13 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           if (cachedRaw) {
             try {
               const localProjects: Project[] = JSON.parse(cachedRaw);
+              // Chỉ đồng bộ project tạo ở máy này mà chưa lưu được lên server (id tạm).
+              // Project đã có id của server mà không còn trên server là đã bị xoá: không tạo lại.
               const unsaved = localProjects.filter(
-                (lp) => !filtered.some((sp) => sp.app_name === lp.app_name) && lp.app_name
+                (lp) =>
+                  lp.app_name &&
+                  isTempId(lp.id) &&
+                  !filtered.some((sp) => sp.app_name === lp.app_name)
               );
               if (unsaved.length > 0) {
                 for (const proj of unsaved) {
@@ -175,7 +184,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, [status, userId, storageKey, refreshProjects]);
 
   const addProject = async (projectData: Omit<Project, "id" | "createdAt">) => {
-    const tempId = Math.random().toString(36).substring(2, 9);
+    const tempId = TEMP_ID_PREFIX + Math.random().toString(36).substring(2, 9);
     const optimisticProject: Project = {
       ...projectData,
       id: tempId,
@@ -293,9 +302,13 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     });
 
     try {
-      await fetch(`/api/projects?id=${encodeURIComponent(id)}`, {
+      const res = await fetch(`/api/projects?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
+      if (!res.ok && res.status !== 404) {
+        console.error("Failed to delete project on server:", res.status, await res.text());
+        await refreshProjects(); // hiện lại đúng trạng thái trên server thay vì giả vờ đã xoá
+      }
     } catch (err) {
       console.error("Failed to delete project on server:", err);
     }
