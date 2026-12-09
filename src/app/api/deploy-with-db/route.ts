@@ -1,22 +1,7 @@
 import { NextResponse } from 'next/server';
 import { backendFetch, requireAppNameAvailable } from '@/lib/backend';
 import { allocationRequestFrom } from '@/lib/packages';
-
-async function isRepoPublic(repoUrl?: string | null): Promise<boolean> {
-  if (!repoUrl) return false;
-  try {
-    const cleanUrl = repoUrl.trim().replace(/\.git$/, '');
-    const match = cleanUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
-    if (!match) return false;
-    const [, owner, repo] = match;
-    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
-      headers: { 'User-Agent': 'VibeHosting' },
-    });
-    return res.status === 200;
-  } catch {
-    return false;
-  }
-}
+import { cloneTokenFor } from '@/lib/repoToken';
 
 export async function POST(req: Request) {
   try {
@@ -28,15 +13,14 @@ export async function POST(req: Request) {
     );
     if (guard instanceof NextResponse) return guard;
 
-    // Bảo mật: Nếu repo là Public, xóa token khỏi FormData
-    const repoUrl = formData.get('repo_url') as string;
-    if (repoUrl && formData.has('github_token')) {
-      const publicRepo = await isRepoPublic(repoUrl);
-      if (publicRepo) {
-        console.log(`[Security] Repo ${repoUrl} is public. Removed github_token from FormData.`);
-        formData.delete('github_token');
-      }
-    }
+    // Repo công khai: không gửi token. Repo private: dùng token GitHub của user
+    const token = await cloneTokenFor(
+      guard.id,
+      [formData.get('repo_url') as string | null],
+      formData.get('github_token') as string | null,
+    );
+    if (token) formData.set('github_token', token);
+    else formData.delete('github_token');
 
     const res = await backendFetch(`/api/deploy-with-db`, {
       method: 'POST',

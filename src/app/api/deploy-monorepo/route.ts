@@ -1,22 +1,7 @@
 import { NextResponse } from 'next/server';
 import { backendFetch, requireAppNameAvailable } from '@/lib/backend';
 import { allocationRequestFrom } from '@/lib/packages';
-
-async function isRepoPublic(repoUrl?: string | null): Promise<boolean> {
-  if (!repoUrl) return false;
-  try {
-    const cleanUrl = repoUrl.trim().replace(/\.git$/, '');
-    const match = cleanUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
-    if (!match) return false;
-    const [, owner, repo] = match;
-    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
-      headers: { 'User-Agent': 'VibeHosting' },
-    });
-    return res.status === 200;
-  } catch {
-    return false;
-  }
-}
+import { cloneTokenFor } from '@/lib/repoToken';
 
 export async function POST(req: Request) {
   try {
@@ -28,14 +13,10 @@ export async function POST(req: Request) {
     );
     if (guard instanceof NextResponse) return guard;
 
-    // Bảo mật: Nếu repo là Public, loại bỏ token để bảo vệ an toàn
-    if (body?.repo_url && body?.github_token) {
-      const publicRepo = await isRepoPublic(body.repo_url);
-      if (publicRepo) {
-        console.log(`[Security] Repo ${body.repo_url} is public. Removed github_token.`);
-        delete body.github_token;
-      }
-    }
+    // Repo công khai: không gửi token. Repo private: dùng token GitHub của user
+    const token = await cloneTokenFor(guard.id, [body?.repo_url], body?.github_token);
+    if (token) body.github_token = token;
+    else delete body.github_token;
 
     const res = await backendFetch(`/api/deploy-monorepo`, {
       method: 'POST',
