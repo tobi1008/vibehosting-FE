@@ -354,7 +354,7 @@ export default function NewProject() {
   };
 
   const selectRepo = (repo: any) => {
-    setIsPrivateRepo(Boolean(repo.private));
+    setIsPrivateRepo(Boolean(repo.private || repo.is_private));
     if (archType === "fullstack") {
       if (activeRepoTarget === "be") {
         setBeRepoUrl(repo.clone_url);
@@ -636,7 +636,7 @@ export default function NewProject() {
           app_domain: finalDomain,
           db_type: selectedDb,
           ai_provider: selectedAiProvider,
-          github_token: isPrivateRepo && githubToken && githubToken.trim() ? githubToken.trim() : null,
+          github_token: githubToken && githubToken.trim() ? githubToken.trim() : null,
           ...resourceFields,
         };
 
@@ -673,7 +673,7 @@ export default function NewProject() {
           monorepoPayload.fe_domain = finalFeDomain.trim();
         }
 
-        if (isPrivateRepo && githubToken && githubToken.trim()) {
+        if (githubToken && githubToken.trim()) {
           monorepoPayload.github_token = githubToken.trim();
         }
 
@@ -696,7 +696,7 @@ export default function NewProject() {
         formData.append("ai_provider", selectedAiProvider);
         appendResourceFields(formData);
         if (dbFile) formData.append("backup_file", dbFile);
-        if (isPrivateRepo && githubToken) formData.append("github_token", githubToken);
+        if (githubToken) formData.append("github_token", githubToken);
 
         response = await fetch(`/api/deploy-fullstack`, {
           method: "POST",
@@ -712,7 +712,7 @@ export default function NewProject() {
         formData.append("ai_provider", selectedAiProvider);
         appendResourceFields(formData);
         if (dbFile) formData.append("backup_file", dbFile);
-        if (isPrivateRepo && githubToken) formData.append("github_token", githubToken);
+        if (githubToken) formData.append("github_token", githubToken);
 
         response = await fetch(`/api/deploy-with-db`, {
           method: "POST",
@@ -737,7 +737,7 @@ export default function NewProject() {
           ...resourceFields,
         };
 
-        if (isPrivateRepo && githubToken) {
+        if (githubToken) {
           payload.github_token = githubToken;
         }
 
@@ -1945,7 +1945,7 @@ export default function NewProject() {
                           <span className="text-xs text-muted-foreground">
                             {isPrivateRepo
                               ? "🔒 Repository riêng tư (Private) - Gửi kèm token để máy chủ clone"
-                              : "🌐 Repository công khai (Public) - Không gửi token (Bảo mật tối đa)"}
+                              : "🌐 Repository công khai (Public) - Nếu đã kết nối GitHub, token chỉ được dùng khi repo thực sự private"}
                           </span>
                         </label>
 
