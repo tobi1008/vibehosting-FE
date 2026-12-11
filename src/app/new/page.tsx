@@ -584,7 +584,7 @@ export default function NewProject() {
             ? 'Gemini 4 Hydrogen (Antigravity)'
             : selectedAiProvider.startsWith('byo:')
               ? 'Key AI riêng của bạn'
-              : 'Google Antigravity (Gemini Flash)'
+              : 'Google Antigravity (Gemini 4 Neon)'
       }`,
       "> Verifier: Hermes Agent sẽ kiểm tra tổng thể Pod / K3s sau khi triển khai",
       `> Architecture: ${
@@ -863,7 +863,7 @@ export default function NewProject() {
             ? 'Gemini 4 Hydrogen (Antigravity)'
             : selectedAiProvider.startsWith('byo:')
               ? 'Key AI riêng của bạn'
-              : 'Google Antigravity (Gemini Flash)'
+              : 'Google Antigravity (Gemini 4 Neon)'
       }`,
       "> Verifier: Hermes Agent sẽ kiểm tra tổng thể Pod / K3s sau khi triển khai",
       `> Architecture: ${

@@ -13,20 +13,20 @@ export interface AiProvider {
 export const FALLBACK_AI_PROVIDERS: AiProvider[] = [
   {
     id: 'agy',
-    name: 'Google Antigravity (Gemini Flash)',
+    name: 'Google Antigravity (Gemini 4 Neon)',
     badge: 'Khuyên dùng - Nhanh (5-15s)',
-    description: 'Viết cấu hình Nixpacks & K3s bằng CLI trên VPS, tự động dự phòng 3 tầng Gemini 3.8 Flash',
+    description: 'Viết cấu hình Nixpacks & K3s bằng CLI trên VPS, tự động dự phòng 3 tầng Gemini 4 Neon',
     models: [
-      'gemini-3.8-flash-low',
-      'gemini-3.8-flash-medium',
-      'gemini-3.8-flash-high',
+      'gemini-4-neon-low',
+      'gemini-4-neon-medium',
+      'gemini-4-neon-high',
     ],
   },
   {
     id: 'hydrogen',
     name: 'Gemini 4 Hydrogen (Antigravity)',
     badge: 'Model mới - Mạnh',
-    description: 'Dùng Gemini 4 Hydrogen qua Antigravity CLI trên VPS (Medium, dự phòng High/Low, rồi Gemini 3.8 Flash)',
+    description: 'Dùng Gemini 4 Hydrogen qua Antigravity CLI trên VPS (Medium, dự phòng High/Low, rồi Gemini 4 Neon)',
     models: ['gemini-4-hydrogen-medium', 'gemini-4-hydrogen-high', 'gemini-4-hydrogen-low'],
   },
   {
