@@ -9,7 +9,10 @@ export async function POST(req: Request) {
     const currentUserId = (session?.user as any)?.id;
     const role = (session?.user as any)?.role;
 
-    if (!session || role !== "admin") {
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized: chưa đăng nhập" }, { status: 401 });
+    }
+    if (role !== "admin") {
       return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
     }
 

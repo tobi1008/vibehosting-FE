@@ -48,10 +48,10 @@ const post = (body) =>
   }));
 const sign = (payload, secret = SECRET) => crypto.createHmac("sha256", secret).update(payload).digest("hex");
 
-test("chưa đăng nhập: POST bị từ chối 403, không có token", async () => {
+test("chưa đăng nhập: POST bị từ chối 401, không có token", async () => {
   session = null;
   const res = await post({ userId: USERS.target.id });
-  assert.equal(res.status, 403);
+  assert.equal(res.status, 401);
   const body = await res.json();
   assert.equal(body.impersonateToken, undefined);
 });
