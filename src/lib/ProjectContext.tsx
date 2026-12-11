@@ -255,10 +255,13 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     [storageKey]
   );
 
-  // Auto-reconcile status for any projects stuck in "deploying"
+  // Đồng bộ trạng thái theo phiên log mới nhất: project "deploying" được kiểm tra liên tục,
+  // project "failed" được kiểm tra lại một lần vì có thể đã được deploy lại thành công
+  // qua Fetch & Deploy, webhook CI/CD hoặc rollback mà không đi qua trang tạo project.
   useEffect(() => {
-    const deployingProjects = projects.filter((p) => p.status === "deploying");
+    const deployingProjects = projects.filter((p) => p.status === "deploying" || p.status === "failed");
     if (deployingProjects.length === 0) return;
+    const hasDeploying = deployingProjects.some((p) => p.status === "deploying");
 
     let isSubscribed = true;
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://api.quyenlt.com/api/deploy";
@@ -272,7 +275,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           const data = await res.json();
           if (data.logs) {
             const parsed = parseDeploymentSession(data.logs);
-            if (parsed.status === "active" || parsed.status === "failed") {
+            if ((parsed.status === "active" || parsed.status === "failed") && parsed.status !== p.status) {
               if (isSubscribed) {
                 updateProjectStatus(p.app_name, parsed.status);
               }
@@ -285,10 +288,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     };
 
     reconcileDeploying();
-    const interval = setInterval(reconcileDeploying, 3000);
+    const interval = hasDeploying ? setInterval(reconcileDeploying, 3000) : undefined;
     return () => {
       isSubscribed = false;
-      clearInterval(interval);
+      if (interval) clearInterval(interval);
     };
   }, [projects, updateProjectStatus]);
 

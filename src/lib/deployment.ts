@@ -1,3 +1,7 @@
+// Backend mở mỗi phiên bằng một dòng "=== [BẮT ĐẦU ...]": TRIỂN KHAI, TRIỂN KHAI FULLSTACK, CI/CD REDEPLOY, DEPLOY TỪ FILE NÉN, XÓA DỰ ÁN...
+const SESSION_START_RE = /===\s*\[BẮT ĐẦU\b/;
+const SESSION_START_RE_GLOBAL = /===\s*\[BẮT ĐẦU\b/g;
+
 export interface ParsedDeployment {
   status: "deploying" | "active" | "failed" | "deleted";
   sessionLines: string[];
@@ -8,7 +12,7 @@ export interface ParsedDeployment {
  */
 export function countDeployMarkers(rawLogs: string): number {
   if (!rawLogs) return 0;
-  const matches = rawLogs.match(/===\s*\[BẮT ĐẦU TRIỂN KHAI\]/g);
+  const matches = rawLogs.match(SESSION_START_RE_GLOBAL);
   return matches ? matches.length : 0;
 }
 
@@ -28,7 +32,7 @@ export function extractCurrentSessionLines(
   const deployIndices: number[] = [];
 
   for (let i = 0; i < allLines.length; i++) {
-    if (allLines[i].includes("=== [BẮT ĐẦU TRIỂN KHAI]")) {
+    if (SESSION_START_RE.test(allLines[i])) {
       deployIndices.push(i);
     }
   }
