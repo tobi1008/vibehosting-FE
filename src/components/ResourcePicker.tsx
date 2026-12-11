@@ -8,6 +8,7 @@ import {
   MIN_CPU_PER_PART,
   MIN_MEMORY_PER_PART,
   RESOURCE_PRESETS,
+  splitMemory,
 } from '@/lib/resources';
 import { formatCpu, formatMi } from '@/lib/format';
 
@@ -75,6 +76,7 @@ export default function ResourcePicker({
     };
   }, [summary, app]);
 
+  const split = splitMemory(value.memoryMi, parts, Boolean(hasDatabase));
   const minCpu = parts * MIN_CPU_PER_PART;
   const minMem = parts * MIN_MEMORY_PER_PART;
   const problems: string[] = [];
@@ -216,8 +218,18 @@ export default function ResourcePicker({
 
           {parts > 1 && (
             <p className="text-[11px] text-muted-foreground">
-              App có {parts} thành phần ({hasDatabase ? 'gồm database, ' : ''}chia đều): mỗi thành phần nhận khoảng{' '}
-              {formatCpu(Math.floor(value.cpuMillicores / parts))} CPU và {formatMi(Math.floor(value.memoryMi / parts))} RAM.
+              {hasDatabase && split.db > split.other ? (
+                <>
+                  App có {parts} thành phần gồm database: database nhận {formatMi(split.db)} RAM để MySQL chạy ổn định,
+                  mỗi thành phần còn lại nhận {formatMi(split.other)} RAM; CPU chia đều khoảng{' '}
+                  {formatCpu(Math.floor(value.cpuMillicores / parts))}.
+                </>
+              ) : (
+                <>
+                  App có {parts} thành phần ({hasDatabase ? 'gồm database, ' : ''}chia đều): mỗi thành phần nhận khoảng{' '}
+                  {formatCpu(Math.floor(value.cpuMillicores / parts))} CPU và {formatMi(split.other)} RAM.
+                </>
+              )}
             </p>
           )}
 

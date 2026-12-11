@@ -13,6 +13,17 @@ export const RESOURCE_PRESETS = [
 /** Tối thiểu cho mỗi workload (container) của app */
 export const MIN_CPU_PER_PART = 50;
 export const MIN_MEMORY_PER_PART = 64;
+/** Container database được ưu tiên tối thiểu chừng này RAM: MySQL 8 bị OOMKilled khi dưới khoảng 110 MiB */
+export const DB_MIN_MEMORY_MI = 128;
+
+/** Chia RAM của app giống Vibe Core (package_limits.per_container): database được ưu tiên mức sàn, phần còn lại chia đều */
+export function splitMemory(totalMi: number, parts: number, hasDatabase: boolean): { db: number; other: number } {
+  const n = Math.max(1, parts);
+  const even = Math.floor(totalMi / n);
+  if (!hasDatabase || n < 2) return { db: even, other: even };
+  const db = Math.max(even, Math.min(DB_MIN_MEMORY_MI, totalMi - 32 * (n - 1)));
+  return { db, other: Math.max(32, Math.floor((totalMi - db) / (n - 1))) };
+}
 
 export function wantsDatabase(dbType: unknown): boolean {
   const v = String(dbType ?? '').trim().toLowerCase();
