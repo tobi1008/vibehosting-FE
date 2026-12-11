@@ -16,6 +16,21 @@ function webhookConfig(url: string) {
   };
 }
 
+/** Các repo GitHub của project (fullstack có be_repo_url và fe_repo_url), không trùng lặp */
+function projectRepoUrls(project: { repo_url?: string | null; be_repo_url?: string | null; fe_repo_url?: string | null } | null): string[] {
+  if (!project) return [];
+  const urls = [project.repo_url, project.be_repo_url, project.fe_repo_url]
+    .map((u) => (u || '').trim())
+    .filter((u) => u.includes('github.com'));
+  const seen = new Set<string>();
+  return urls.filter((u) => {
+    const key = u.replace(/\.git$/, '').replace(/\/$/, '').toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function parseGitHubRepoUrl(repoUrl: string): { owner: string; repo: string } | null {
   try {
     const match = repoUrl.match(/github\.com[:/]([^/]+)\/([^/.]+)/);
@@ -202,31 +217,28 @@ export async function POST(
     let webhookSynced = false;
     let githubNotice = '';
 
+    // App fullstack có 2 repo: webhook phải có ở cả repo backend lẫn frontend, push vào repo nào cũng deploy lại
+    const repoUrls = projectRepoUrls(project);
     if (!user?.githubToken) {
       githubNotice = 'Chưa liên kết GitHub Token tại trang Profile. Webhook chưa được tự động đăng ký lên GitHub.';
-    } else if (!project?.repo_url) {
+    } else if (repoUrls.length === 0) {
       githubNotice = 'Không tìm thấy thông tin GitHub repository của dự án.';
     } else {
-      const repoInfo = parseGitHubRepoUrl(project.repo_url);
-      if (!repoInfo) {
-        githubNotice = `Không thể phân tích owner/repo từ URL: ${project.repo_url}`;
-      } else {
+      const octokit = new Octokit({ auth: user.githubToken });
+      const notices: string[] = [];
+      let synced = 0;
+      for (const repoUrl of repoUrls) {
+        const repoInfo = parseGitHubRepoUrl(repoUrl);
+        if (!repoInfo) {
+          notices.push(`Không thể phân tích owner/repo từ URL: ${repoUrl}`);
+          continue;
+        }
         const { owner, repo } = repoInfo;
         try {
-          const octokit = new Octokit({ auth: user.githubToken });
-
-          // List current webhooks
-          const { data: webhooks } = await octokit.rest.repos.listWebhooks({
-            owner,
-            repo,
-          });
-
-          const existingHook = webhooks.find((hook: any) => {
-            return hook.config?.url === targetWebhookUrl;
-          });
+          const { data: webhooks } = await octokit.rest.repos.listWebhooks({ owner, repo });
+          const existingHook = webhooks.find((hook: any) => hook.config?.url === targetWebhookUrl);
 
           if (auto_cicd) {
-            // Enable webhook
             if (existingHook) {
               // Luôn cập nhật config để webhook cũ (tạo trước khi có secret) cũng được ký
               await octokit.rest.repos.updateWebhook({
@@ -246,28 +258,21 @@ export async function POST(
                 config: webhookConfig(targetWebhookUrl),
               });
             }
-            webhookSynced = true;
-          } else {
-            // Disable webhook
-            if (existingHook && existingHook.active) {
-              await octokit.rest.repos.updateWebhook({
-                owner,
-                repo,
-                hook_id: existingHook.id,
-                active: false,
-              });
-            }
-            webhookSynced = true;
+          } else if (existingHook && existingHook.active) {
+            await octokit.rest.repos.updateWebhook({ owner, repo, hook_id: existingHook.id, active: false });
           }
+          synced += 1;
         } catch (githubErr: any) {
           console.error('GitHub Webhook automated sync error:', githubErr);
           if (githubErr.status === 404 || githubErr.status === 403) {
-            githubNotice = `Không thể tự cài Webhook lên repo ${owner}/${repo} (Token không có quyền quản trị hoặc repo thuộc tài khoản khác).`;
+            notices.push(`Không thể tự cài Webhook lên repo ${owner}/${repo} (Token không có quyền quản trị hoặc repo thuộc tài khoản khác).`);
           } else {
-            githubNotice = `Lỗi đồng bộ GitHub: ${githubErr.message || 'Không xác định'}`;
+            notices.push(`Lỗi đồng bộ GitHub (${owner}/${repo}): ${githubErr.message || 'Không xác định'}`);
           }
         }
       }
+      webhookSynced = synced === repoUrls.length;
+      githubNotice = notices.join(' ');
     }
 
     let message = auto_cicd
